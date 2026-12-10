@@ -6,6 +6,10 @@ return [
 
     'zeitzone' => 'Europe/Berlin',
 
+    // true = Eine Buchung sperrt die Zeit auch in allen anderen Aktionen derselben Person.
+    // false = Aktionen einer Person laufen parallel (z. B. getrennte Räume oder Teams); dann sperrt nur der Kalender.
+    'block_other_actions' => true,
+
     // Admin-Zugang. Hash erzeugen: php bin/admin-hash.php
     'admin' => [
         'benutzer' => 'admin',

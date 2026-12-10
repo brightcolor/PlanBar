@@ -35,6 +35,8 @@ function config(): array
     $standard = [
         'basis_url' => '',
         'zeitzone' => 'Europe/Berlin',
+        // Buchungen anderer Aktionen derselben Person sperren die Zeit
+        'block_other_actions' => true,
         'daten_dir' => TB_WURZEL . '/var',
         'admin' => ['benutzer' => 'admin', 'passwort_hash' => ''],
         'caldav' => ['benutzer' => '', 'passwort' => ''],

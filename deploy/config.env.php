@@ -14,6 +14,7 @@ $ja = static fn (string $wert): bool => !in_array(strtolower($wert), ['0', 'fals
 return [
     'basis_url' => rtrim($env('TB_BASIS_URL'), '/'),
     'zeitzone' => $env('TB_ZEITZONE', 'Europe/Berlin'),
+    'block_other_actions' => $ja($env('TB_BLOCK_OTHER_ACTIONS', 'true')),
     'admin' => [
         'benutzer' => $env('TB_ADMIN_BENUTZER', 'admin'),
         'passwort_hash' => $env('TB_ADMIN_PASSWORT_HASH'),

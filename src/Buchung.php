@@ -75,6 +75,16 @@ final class Buchung
             'SELECT beginn, ende FROM buchungen WHERE aktion_id = ? AND status = ? AND ende > ? AND beginn < ?',
             [(int) $aktion['id'], 'bestaetigt', $von, $bis]
         ));
+        // Buchungen anderer Aktionen derselben Person belegen die Zeit vollständig
+        if (config()['block_other_actions'] && (int) ($aktion['nutzer_id'] ?? 0) > 0) {
+            foreach (Db::alle(
+                'SELECT b.beginn, b.ende FROM buchungen b JOIN aktionen a ON a.id = b.aktion_id
+                 WHERE a.nutzer_id = ? AND a.id <> ? AND b.status = ? AND b.ende > ? AND b.beginn < ?',
+                [(int) $aktion['nutzer_id'], (int) $aktion['id'], 'bestaetigt', $von, $bis]
+            ) as $b) {
+                $belegt[] = [(int) $b['beginn'], (int) $b['ende']];
+            }
+        }
         return Slots::berechnen($aktion, $fenster, $belegt, $gebucht, $jetzt, tz());
     }
 

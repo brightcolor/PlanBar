@@ -257,5 +257,42 @@ if (!extension_loaded('pdo_sqlite')) {
     rmdir($tmp);
 }
 
+// --- Doppelbuchung: Buchungen anderer Aktionen derselben Person sperren die Zeit
+if (!extension_loaded('pdo_sqlite')) {
+    echo "(Test zur Doppelbuchung übersprungen: pdo_sqlite fehlt in diesem PHP)\n";
+} else {
+    // Ergebnis: Zahl der freien Termine der zweiten Aktion (36 ohne Sperre) bei einer Buchung in der ersten
+    $freeSlots = function (array $settings, int $secondOwner = 1): string {
+        $tmp = sys_get_temp_dir() . '/tb-slots-' . bin2hex(random_bytes(4));
+        mkdir($tmp);
+        $settings += ['schluessel' => 'x', 'daten_dir' => $tmp];
+        file_put_contents("$tmp/config.php", '<?php return ' . var_export($settings, true) . ';');
+        file_put_contents("$tmp/run.php", '<?php
+            require ' . var_export(__DIR__ . '/../src/bootstrap.php', true) . ';
+            foreach ([1, 2] as $n) {
+                Db::einfuegen("nutzer", ["id" => $n, "benutzername" => "u$n@example.invalid", "name" => "U$n", "erstellt" => 0]);
+            }
+            foreach ([1 => 1, 2 => ' . $secondOwner . '] as $id => $owner) {
+                Db::einfuegen("aktionen", ["id" => $id, "slug" => "a$id", "titel" => "A$id", "dauer" => 45, "raster" => 45, "vorlauf" => 0, "nutzer_id" => $owner]);
+                Db::einfuegen("zeitfenster", ["aktion_id" => $id, "datum_von" => "2099-01-05", "datum_bis" => "2099-01-07", "zeit_von" => "08:00", "zeit_bis" => "17:00", "wochentage" => "1234567"]);
+            }
+            $start = (new DateTimeImmutable("2099-01-05 08:00", tz()))->getTimestamp();
+            Db::einfuegen("buchungen", ["aktion_id" => 1, "beginn" => $start, "ende" => $start + 2700, "name" => "N", "email" => "n@example.invalid", "uid" => "u1", "token" => "t1", "erstellt" => 0]);
+            echo count(Buchung::freieTermine(Buchung::aktion(2)));
+        ');
+        $previous = getenv('TB_CONFIG');
+        putenv("TB_CONFIG=$tmp/config.php");
+        $output = [];
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmp/run.php") . ' 2>&1', $output);
+        putenv("TB_CONFIG=$previous");
+        array_map('unlink', glob("$tmp/{,.}[!.]*", GLOB_BRACE));
+        rmdir($tmp);
+        return implode("\n", $output);
+    };
+    pruefe('Doppelbuchung: andere Aktion derselben Person ist gesperrt', $freeSlots([]), '35');
+    pruefe('Doppelbuchung: Aktion einer anderen Person bleibt frei', $freeSlots([], 2), '36');
+    pruefe('Doppelbuchung: Sperre lässt sich abschalten', $freeSlots(['block_other_actions' => false]), '36');
+}
+
 echo ($fehler === 0 ? "✓ alle $anzahl Prüfungen bestanden\n" : "$fehler von $anzahl Prüfungen fehlgeschlagen\n");
 exit($fehler === 0 ? 0 : 1);

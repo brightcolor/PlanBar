@@ -42,7 +42,7 @@ Terminplaner und Nutzerverwaltung lassen sich über die Nextcloud-App „Externe
   - Mitarbeiter wählen im Terminplaner je Aktion unter *Design der Buchungsseite* eine Vorlage. Ohne Vorlage gelten Farbe und Logo aus den globalen Einstellungen. Die Vorlage gilt auch für die Absageseite.
   - Mitgeliefert werden zwei Beispiel-Vorlagen als Ausgangspunkt für eigene Hausfarben: **Beispiel: Modern** (Montserrat, Kopfbalken, Zierleiste) und **Beispiel: Sachlich** (Hanken Grotesk, eckige Formen). Sie werden nur angelegt, wenn noch keine Vorlage existiert, und lassen sich frei ändern oder löschen.
   - Die Schriften liegen unter `public/assets/fonts/` und werden vom eigenen Server geladen (keine Google-Fonts-Anfragen). Lizenz: SIL Open Font License 1.1, die Lizenztexte liegen daneben.
-- **Schutz vor Doppelbuchung**: Kurz vor dem Speichern wird unter einer Datenbanksperre noch einmal gegen Kalender und Datenbank geprüft.
+- **Schutz vor Doppelbuchung**: Kurz vor dem Speichern wird unter einer Datenbanksperre noch einmal gegen Kalender und Datenbank geprüft. Eine Buchung sperrt die Zeit auch in den anderen Aktionen derselben Person (abschaltbar mit `block_other_actions` bzw. `TB_BLOCK_OTHER_ACTIONS`).
 - **Ohne Cookies** im öffentlichen Teil: Der Zustand steckt in den Formularfeldern. Die Seite funktioniert deshalb auch eingebettet (iframe).
 
 ## Aufbau
@@ -86,6 +86,7 @@ Die Umgebungsvariablen im Docker-Image:
 |---|---|---|
 | `TB_BASIS_URL` | aus der Anfrage | Öffentliche Adresse ohne `/` am Ende, z. B. `https://termine.example.de` |
 | `TB_ZEITZONE` | `Europe/Berlin` | Zeitzone für Termine und Container |
+| `TB_BLOCK_OTHER_ACTIONS` | `true` | Eine Buchung sperrt die Zeit auch in allen anderen Aktionen derselben Person. `false` = Aktionen laufen parallel, dann sperrt nur der Kalender (`config.php`: `block_other_actions`) |
 | `TB_ADMIN_BENUTZER` | `admin` | Anmeldename der Nutzerverwaltung |
 | `TB_ADMIN_PASSWORT_HASH` | – | Hash aus `php bin/admin-hash.php`, in 'einfachen Anführungszeichen' |
 | `TB_SCHLUESSEL` | – | **Pflicht.** `openssl rand -base64 32`, danach nie mehr ändern |
