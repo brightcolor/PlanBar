@@ -1,0 +1,93 @@
+# Pipeline PlanBar: PHP-Syntax + Unit-Tests → (main) Deploy auf PHP-Staging → Seiten antworten
+# Läuft nur auf dem ursprünglichen Entwicklungsserver (Forgejo-Runner mit eigenen Images); für eigene Installationen nicht nötig.
+# Staging: http://192.168.50.13:8096 – Test-Kalender (Radicale, nur im Docker-Netz), Mails nur im Testmodus.
+#   Demo-Aktion /demo gehört dem Mitarbeiter demo@example.invalid (anfangs ohne Passwort: in der Nutzerverwaltung zurücksetzen).
+#   Test-Nextcloud-Zugang im Profil: Benutzer „buchung“, App-Passwort beliebig (Radicale prüft nicht).
+#   Kalender: http://staging-terminbuchung-caldav:5232/buchung/termine/ · Container staging-terminbuchung, Volume ci-staging-php/terminbuchung
+#   (html/ = public/, src/, bin/, var/, config.php; config.php und var/ bleiben erhalten).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruefen:
+    name: PHP prüfen und testen
+    runs-on: docker
+    container:
+      image: ci-php-cli:8.3 # PHP 8.3 wie auf Hetzner
+    steps:
+      - uses: actions/checkout@v4
+      - name: php -l für alle Dateien
+        run: |
+          rc=0
+          for f in $(find public src bin tests -name '*.php'); do
+            out=$(php -l "$f" 2>&1) || { echo "$out"; rc=1; }
+          done
+          echo "$(find public src bin tests -name '*.php' | wc -l) Dateien geprüft"
+          exit $rc
+      - name: Unit-Tests
+        run: php tests/run.php
+      - name: Keine Zugangsdaten im Repo
+        run: test ! -e config.php && test ! -e public/config.php && test ! -e deploy/hetzner.sh
+      - name: Deploy-Dateien prüfen (Skript-Syntax, Pfade im Dockerfile)
+        run: |
+          bash -n deploy/hetzner-deploy.sh
+          for p in $(sed -n 's/^COPY \([^ ]*\) .*/\1/p' deploy/Dockerfile); do
+            test -e "$p" || { echo "Dockerfile kopiert fehlende Datei: $p"; exit 1; }
+          done
+
+  deploy:
+    name: Deploy auf PHP-Staging (:8096)
+    needs: pruefen
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: docker
+    container:
+      image: ci-php-cli:8.3
+      volumes:
+        - ci-staging-php:/srv/php
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ausliefern (config.php und var/ auf Staging bleiben erhalten)
+        run: |
+          ZIEL="/srv/php/${GITHUB_REPOSITORY#*/}"
+          mkdir -p "$ZIEL/html" "$ZIEL/var"
+          rm -rf "$ZIEL/src" "$ZIEL/bin" && cp -a src bin "$ZIEL"/
+          find "$ZIEL/html" -mindepth 1 -delete
+          cp -a public/. "$ZIEL/html"/
+          # Staging-Konfiguration: Test-Kalender, keine echten Zugangsdaten. Mails gehen per mail() (msmtp) nur an das zentrale Mailpit (http://192.168.50.13:8025).
+          # Das Admin-Passwort wird einmalig von Hand gesetzt (siehe README).
+          if [ ! -f "$ZIEL/config.php" ]; then
+            SCHLUESSEL=$(php -r 'echo base64_encode(random_bytes(32));')
+            cat > "$ZIEL/config.php" <<PHP
+          <?php
+          // Staging: keine echten Zugangsdaten. Kalender = Radicale im Docker-Netz, Mails per mail() an das zentrale Mailpit (:8025).
+          return [
+              'schluessel' => '$SCHLUESSEL',
+              'caldav' => ['benutzer' => 'buchung', 'passwort' => 'staging'],
+              'mail' => ['testmodus' => false, 'absender' => 'termine@staging.invalid'],
+              'admin' => ['benutzer' => 'admin', 'passwort_hash' => ''],
+          ];
+          PHP
+          fi
+          # Beispiel-Aktion „demo“ anlegen, falls noch nicht vorhanden
+          php "$ZIEL/bin/demo.php" "http://staging-terminbuchung-caldav:5232/buchung/termine/"
+          chown -R 33:33 "$ZIEL" # www-data
+      - name: Seiten antworten
+        run: |
+          B=http://192.168.50.13:8096
+          for seite in / /demo /admin/ /planer/ /assets/style.css /assets/admin.css /assets/admin.js; do
+            curl -fsS -o /dev/null -w "%{http_code} $seite\n" "$B$seite"
+          done
+          for seite in /gibt-es-nicht /storno.php?t=ungueltig /src/bootstrap.php /config.php; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$B$seite")
+            echo "$code $seite"
+            [ "$code" = 404 ] || [ "$code" = 403 ] || exit 1
+          done
+          # Terminauswahl der Demo-Aktion lädt (Kalender erreichbar, Fragen-Schritt gültig)
+          seite=$(curl -fsS -X POST "$B/demo" --data-urlencode "ziel=termin" \
+            --data-urlencode "f[1]=Mietergespräch und Bestandsaufnahme der Wohnung")
+          echo "$seite" | grep -q 'Termin wählen' || { echo "Terminauswahl nicht erreicht"; exit 1; }
+          echo "$seite" | grep -q 'nicht geladen werden' && { echo "Kalender nicht erreichbar"; exit 1; }
+          echo "Online: $B/demo"

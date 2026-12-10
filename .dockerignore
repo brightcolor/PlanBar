@@ -1,0 +1,7 @@
+.git
+.forgejo
+config.php
+var
+tests
+node_modules
+*.md
