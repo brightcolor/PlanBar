@@ -34,11 +34,10 @@ return [
         'smtp_passwort' => '',
     ],
 
-    // Adressen, unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen (Nextcloud „Externe Seiten“).
-    // Die öffentlichen Buchungsseiten dürfen überall eingebettet werden.
-    'einbetten_erlaubt' => [
-        'https://cloud.example.de',
-    ],
+    // Optional: Adressen, unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen (Nextcloud „Externe Seiten“).
+    // Üblich ist die Pflege in der Nutzerverwaltung unter Einstellungen; Einträge hier gelten zusätzlich.
+    // Die öffentlichen Buchungsseiten dürfen immer überall eingebettet werden.
+    'einbetten_erlaubt' => [],
 
     // Optional: Vorgaben für die Einstellungen der Nutzerverwaltung (/admin/ → Einstellungen).
     // Dort gespeicherte Werte haben Vorrang. Leer lassen, wenn alles über die Oberfläche gepflegt wird.

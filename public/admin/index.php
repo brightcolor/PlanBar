@@ -353,6 +353,11 @@ if ($s === 'einstellungen' && $post) {
             einstellung_setzen($k, $wert);
         }
         einstellung_setzen('uebersicht', !empty($ein['uebersicht']) ? '1' : '0');
+        [$einbetten, $ungueltig] = einbetten_pruefen((string) ($ein['einbetten_erlaubt'] ?? ''));
+        if ($ungueltig) {
+            meldung('fehler', 'Einbetten erlaubt für: nicht übernommen: ' . implode(', ', $ungueltig) . ' – erwartet wird eine Adresse wie https://cloud.example.de');
+        }
+        einstellung_setzen('einbetten_erlaubt', implode("\n", $einbetten));
         meldung('ok', 'Einstellungen gespeichert.');
     }
     weiterleiten('?s=einstellungen');
@@ -498,7 +503,15 @@ if ($s === 'einstellungen') {
         $html .= ($hilfe !== '' ? '<p class="hilfe">' . e($hilfe) . '</p>' : '') . '</div>';
     }
     $html .= '<div class="feld"><label class="schalter"><input type="checkbox" name="e[uebersicht]" value="1"' . (einstellung('uebersicht') === '1' ? ' checked' : '') . '> '
-        . 'Startseite listet alle aktiven Aktionen auf</label><p class="hilfe">Sonst ist jede Aktion nur über ihren eigenen Link erreichbar.</p></div>'
+        . 'Startseite listet alle aktiven Aktionen auf</label><p class="hilfe">Sonst ist jede Aktion nur über ihren eigenen Link erreichbar.</p></div>';
+
+    $ausConfig = einbetten_pruefen((array) config()['einbetten_erlaubt'])[0];
+    $html .= '<h2>Einbettung</h2><div class="feld"><label for="e-einbetten_erlaubt">Einbetten erlaubt für</label>'
+        . '<textarea id="e-einbetten_erlaubt" name="e[einbetten_erlaubt]" rows="3" placeholder="https://cloud.example.de">' . e(einstellung('einbetten_erlaubt')) . '</textarea>'
+        . '<p class="hilfe">Adressen, unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen, z. B. die Nextcloud für die App „Externe Seiten“. '
+        . 'Eine Adresse pro Zeile; es zählt nur der Teil bis zum ersten / nach dem Host, <code>https://*.example.de</code> erlaubt alle Subdomains. '
+        . 'Leer = nur unter der eigenen Adresse. Die Buchungsseiten dürfen immer überall eingebettet werden.'
+        . ($ausConfig ? ' Zusätzlich aus der Konfiguration: ' . e(implode(', ', $ausConfig)) . '.' : '') . '</p></div>'
         . '<div class="leiste"><button class="knopf primaer" type="submit">Speichern</button></div></form>';
 
     // Systemstatus
@@ -511,9 +524,9 @@ if ($s === 'einstellungen') {
         ['Zentraler Nextcloud-Zugang (Ersatz, optional)', (string) $cfg['caldav']['benutzer'] !== '' ? $cfg['caldav']['benutzer'] : 'keiner – jeder Mitarbeiter nutzt seinen eigenen', true],
         ['Mailversand', !empty($cfg['mail']['testmodus']) ? 'Testmodus (Mails nur im Protokoll)' : ((string) $cfg['mail']['smtp_host'] !== '' ? 'SMTP ' . $cfg['mail']['smtp_host'] : 'PHP mail()'), empty($cfg['mail']['testmodus'])],
         ['Absender', $cfg['mail']['absender'], filter_var($cfg['mail']['absender'], FILTER_VALIDATE_EMAIL) !== false],
-        ['Einbettung Admin erlaubt für', $cfg['einbetten_erlaubt'] ? implode(', ', $cfg['einbetten_erlaubt']) : 'nur gleiche Domain', (bool) $cfg['einbetten_erlaubt']],
+        ['Einbettung Terminplaner und Admin erlaubt für', einbetten_erlaubt() ? implode(', ', einbetten_erlaubt()) : 'nur gleiche Adresse', (bool) einbetten_erlaubt()],
     ];
-    $html .= '<section class="block"><h2>System</h2><p class="hilfe">Diese Werte stehen in <code>config.php</code> und werden dort geändert.</p><table class="liste status"><tbody>';
+    $html .= '<section class="block"><h2>System</h2><p class="hilfe">Diese Werte stehen in <code>config.php</code> bzw. in den Umgebungsvariablen und werden dort geändert (die Einbettung auch oben).</p><table class="liste status"><tbody>';
     foreach ($status as [$l, $w, $ok]) {
         $html .= '<tr><th>' . e($l) . '</th><td><span class="' . ($ok ? 'marke-gruen' : 'marke-grau') . '">' . ($ok ? '✓' : '!') . '</span> ' . e($w) . '</td></tr>';
     }

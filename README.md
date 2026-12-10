@@ -75,9 +75,9 @@ Alles, was je Installation verschieden ist, kommt aus der Konfiguration oder wir
 
 | Wo | Was |
 |---|---|
-| **Umgebungsvariablen** (`.env`, Vorlage `deploy/env.example`) – Docker | Adresse, Zeitzone, Admin-Zugang, Schlüssel, Mailversand (SMTP), Einbetten in Nextcloud, optional Vorgaben für Firmenname, Logo, Farbe und Texte |
+| **Umgebungsvariablen** (`.env`, Vorlage `deploy/env.example`) – Docker | Adresse, Zeitzone, Admin-Zugang, Schlüssel, Mailversand (SMTP), optional Vorgaben für Firmenname, Logo, Farbe und Texte |
 | **`config.php`** (Vorlage `config.example.php`) – Webhosting ohne Docker | dieselben Werte als PHP-Array |
-| **Nutzerverwaltung** `/admin/` | Firmenname, Logo, Akzentfarbe, Kontakthinweis, Fußzeile, Impressum, Datenschutz, Übersichtsseite; Design-Vorlagen; Mitarbeiter |
+| **Nutzerverwaltung** `/admin/` | Firmenname, Logo, Akzentfarbe, Kontakthinweis, Fußzeile, Impressum, Datenschutz, Übersichtsseite, Einbetten erlaubt für (z. B. Nextcloud); Design-Vorlagen; Mitarbeiter |
 | **Terminplaner** `/planer/` | je Mitarbeiter: Aktionen, Zeitfenster, Felder, Kalender, Benachrichtigungen, Nextcloud-Zugang |
 
 Die Umgebungsvariablen im Docker-Image:
@@ -92,7 +92,7 @@ Die Umgebungsvariablen im Docker-Image:
 | `TB_MAIL_TESTMODUS` | `true` | `true` = Mails nur unter `var/mails/` ablegen (Mail-Protokoll in der Nutzerverwaltung) |
 | `TB_MAIL_ABSENDER`, `TB_MAIL_ABSENDER_NAME` | `termine@example.invalid`, `Terminbuchung` | Absender; der Name wird durch den Firmennamen ersetzt, sobald einer gesetzt ist |
 | `TB_SMTP_HOST`, `TB_SMTP_PORT`, `TB_SMTP_SICHERHEIT`, `TB_SMTP_BENUTZER`, `TB_SMTP_PASSWORT` | –, `587`, `tls` | SMTP-Versand (`tls` = STARTTLS, `ssl`, `keine`). Im Container nötig, dort gibt es kein `mail()` |
-| `TB_EINBETTEN_ERLAUBT` | – | Adressen (durch Komma getrennt), unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen, z. B. die Nextcloud |
+| `TB_EINBETTEN_ERLAUBT` | – | Optional, normalerweise leer: zusätzliche Adressen (durch Komma getrennt), unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen. Üblich ist die Einstellung in der Nutzerverwaltung |
 | `TB_CALDAV_BENUTZER`, `TB_CALDAV_PASSWORT` | – | Optional: zentraler Nextcloud-Zugang für Mitarbeiter ohne eigenen |
 | `TB_FIRMA`, `TB_LOGO_URL`, `TB_FARBE`, `TB_KONTAKT_HINWEIS`, `TB_FUSSZEILE`, `TB_IMPRESSUM_URL`, `TB_DATENSCHUTZ_URL`, `TB_UEBERSICHT` | – | Vorgaben für die Einstellungen der Nutzerverwaltung (Zeilenumbrüche als `\n`) |
 | `TB_PORT` | `8080` | Nur `docker-compose.yml` in der Repo-Wurzel: Port auf dem Host |
@@ -124,7 +124,7 @@ Jeder Mitarbeiter macht das mit seinem eigenen Nextcloud-Konto:
 3. CalDAV-Adresse des Kalenders kopieren: Kalender-App → „…“ am Kalender → *Interne Adresse kopieren*. Das Format ist `https://<host>/remote.php/dav/calendars/<benutzer>/<kalender>/`.
 4. Im Terminplaner unter *Profil* den Nextcloud-Benutzernamen und das App-Passwort eintragen und die Kalender-Adresse in der Aktion.
 
-Optional: App **Externe Seiten** (External sites) installieren und `https://termine.example.de/planer/` für die Mitarbeiter eintragen, `https://termine.example.de/admin/` nur für die Verwaltung.
+Optional: App **Externe Seiten** (External sites) installieren und `https://termine.example.de/planer/` für die Mitarbeiter eintragen, `https://termine.example.de/admin/` nur für die Verwaltung. Damit der Browser die Seiten im Rahmen anzeigt, in der Nutzerverwaltung unter *Einstellungen → Einbetten erlaubt für* die Adresse der Nextcloud eintragen, z. B. `https://cloud.example.de`.
 
 ### 2. Webhosting mit PHP (z. B. Hetzner-Webhosting)
 
@@ -135,7 +135,6 @@ Optional: App **Externe Seiten** (External sites) installieren und `https://term
    - `schluessel`: einmal erzeugen mit `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'` und **nie mehr ändern**, sonst müssen alle Mitarbeiter ihr App-Passwort neu eintragen
    - `mail` (Absender, `testmodus => false`)
    - `admin.passwort_hash`: mit `php bin/admin-hash.php` erzeugen
-   - `einbetten_erlaubt`: die Adresse der Nextcloud
    - optional `vorgaben` (Firmenname, Logo, Farbe …), sonst alles in der Nutzerverwaltung
 4. Das PHP muss `termine/var/` beschreiben können. Der Ordner wird beim ersten Aufruf angelegt.
 5. `https://termine.example.de/admin/` öffnen und unter *Einstellungen* Firmenname, Kontakthinweis und Datenschutz-Link eintragen. Danach *Testmail senden*.

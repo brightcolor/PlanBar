@@ -1,6 +1,7 @@
 # Pipeline PlanBar: PHP-Syntax + Unit-Tests → (main) Deploy auf PHP-Staging → Seiten antworten
 # Läuft nur auf dem ursprünglichen Entwicklungsserver (Forgejo-Runner mit eigenen Images); für eigene Installationen nicht nötig.
-# Staging: http://192.168.50.13:8096 – Test-Kalender (Radicale, nur im Docker-Netz), Mails nur im Testmodus.
+# Staging: Port 8096 auf dem CI-Server, dessen Adresse aus der Forgejo-Variable CI_HOST kommt (Konto- oder Repo-Variable,
+#   z. B. CI_HOST=ci.intern). Test-Kalender (Radicale, nur im Docker-Netz), keine echten Zugangsdaten.
 #   Demo-Aktion /demo gehört dem Mitarbeiter demo@example.invalid (anfangs ohne Passwort: in der Nutzerverwaltung zurücksetzen).
 #   Test-Nextcloud-Zugang im Profil: Benutzer „buchung“, App-Passwort beliebig (Radicale prüft nicht).
 #   Kalender: http://staging-terminbuchung-caldav:5232/buchung/termine/ · Container staging-terminbuchung, Volume ci-staging-php/terminbuchung
@@ -56,7 +57,7 @@ jobs:
           rm -rf "$ZIEL/src" "$ZIEL/bin" && cp -a src bin "$ZIEL"/
           find "$ZIEL/html" -mindepth 1 -delete
           cp -a public/. "$ZIEL/html"/
-          # Staging-Konfiguration: Test-Kalender, keine echten Zugangsdaten. Mails gehen per mail() (msmtp) nur an das zentrale Mailpit (http://192.168.50.13:8025).
+          # Staging-Konfiguration: Test-Kalender, keine echten Zugangsdaten. Mails gehen per mail() (msmtp) nur an das zentrale Mailpit (Port 8025 auf dem CI-Server).
           # Das Admin-Passwort wird einmalig von Hand gesetzt (siehe README).
           if [ ! -f "$ZIEL/config.php" ]; then
             SCHLUESSEL=$(php -r 'echo base64_encode(random_bytes(32));')
@@ -75,8 +76,11 @@ jobs:
           php "$ZIEL/bin/demo.php" "http://staging-terminbuchung-caldav:5232/buchung/termine/"
           chown -R 33:33 "$ZIEL" # www-data
       - name: Seiten antworten
+        env:
+          CI_HOST: ${{ vars.CI_HOST }}
         run: |
-          B=http://192.168.50.13:8096
+          [ -n "$CI_HOST" ] || { echo "::error::Forgejo-Variable CI_HOST fehlt (Adresse des CI-Servers, unter Einstellungen → Actions → Variablen)"; exit 1; }
+          B="http://$CI_HOST:8096"
           for seite in / /demo /admin/ /planer/ /assets/style.css /assets/admin.css /assets/admin.js; do
             curl -fsS -o /dev/null -w "%{http_code} $seite\n" "$B$seite"
           done

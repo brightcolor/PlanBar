@@ -75,7 +75,7 @@ REMOTE
         git -C "$REPO_DIR" show "$DEPLOY_REF:deploy/env.example" | ssh -o BatchMode=yes "$VPS_SSH" \
             "umask 077; cat > '$VPS_ZIEL/.env' && sed -i \"s|^TB_SCHLUESSEL=\$|TB_SCHLUESSEL=\$(openssl rand -base64 32)|\" '$VPS_ZIEL/.env'"
         echo
-        echo "Jetzt auf dem VPS $VPS_ZIEL/.env ausfüllen (TB_BASIS_URL, SMTP, TB_EINBETTEN_ERLAUBT). TB_SCHLUESSEL ist schon gesetzt."
+        echo "Jetzt auf dem VPS $VPS_ZIEL/.env ausfüllen (TB_BASIS_URL, SMTP). TB_SCHLUESSEL ist schon gesetzt."
         echo "Im Container gibt es kein mail(): Mails gehen nur per SMTP raus."
     fi
     ;;

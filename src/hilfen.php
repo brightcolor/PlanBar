@@ -165,13 +165,54 @@ function zufall(int $bytes = 16): string
 }
 
 /**
+ * Prüft Adressen für das Einbetten (CSP frame-ancestors). Erlaubt sind nur Herkünfte „https://host[:port]“
+ * (auch http, auch „*.example.de“); ein Pfad wie /apps/external/1 wird abgeschnitten. Alles andere landet
+ * in der Liste der ungültigen Einträge, damit nichts Fremdes in den Header gerät.
+ * @param string|list<string> $eingabe  durch Komma, Leerzeichen oder Zeilenumbruch getrennt
+ * @return array{0: list<string>, 1: list<string>}  [gültige Herkünfte, ungültige Einträge]
+ */
+function einbetten_pruefen(string|array $eingabe): array
+{
+    $teile = is_array($eingabe) ? $eingabe : (preg_split('/[\s,;]+/', $eingabe) ?: []);
+    $gueltig = $ungueltig = [];
+    foreach ($teile as $teil) {
+        $teil = trim((string) $teil);
+        if ($teil === '') {
+            continue;
+        }
+        if (preg_match('~^(https?)://((?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(:\d{1,5})?(?:[/?#]\S*)?$~iD', $teil, $m)) {
+            $herkunft = strtolower($m[1] . '://' . $m[2]) . ($m[3] ?? '');
+            $gueltig[$herkunft] = $herkunft;
+        } else {
+            $ungueltig[] = $teil;
+        }
+    }
+    return [array_values($gueltig), $ungueltig];
+}
+
+/**
+ * Adressen, unter denen Terminplaner und Nutzerverwaltung eingebettet werden dürfen:
+ * Einstellung der Nutzerverwaltung plus optional config.php bzw. TB_EINBETTEN_ERLAUBT.
+ * @return list<string>
+ */
+function einbetten_erlaubt(): array
+{
+    try {
+        $gespeichert = einstellungen_laden()['einbetten_erlaubt'] ?? '';
+    } catch (Throwable) {
+        $gespeichert = ''; // ohne Datenbank nur die Konfiguration
+    }
+    return einbetten_pruefen([...(array) config()['einbetten_erlaubt'], ...einbetten_pruefen($gespeichert)[0]])[0];
+}
+
+/**
  * Sicherheits-Header. Öffentliche Seiten dürfen überall eingebettet werden (Webseite des Kunden,
- * Nextcloud „Externe Seiten“), der Admin-Bereich nur in den Adressen aus config.php.
+ * Nextcloud „Externe Seiten“), Terminplaner und Nutzerverwaltung nur unter den Adressen aus einbetten_erlaubt().
  */
 function sicherheits_header(bool $admin): void
 {
     if ($admin) {
-        $erlaubt = array_filter(array_map('trim', (array) config()['einbetten_erlaubt']));
+        $erlaubt = einbetten_erlaubt();
         $vorfahren = "'self'" . ($erlaubt ? ' ' . implode(' ', $erlaubt) : '');
         header('Cache-Control: no-store');
     } else {

@@ -221,6 +221,13 @@ foreach (['TB_ADMIN_PASSWORT_HASH', 'TB_SMTP_PORT', 'TB_EINBETTEN_ERLAUBT', 'TB_
     putenv($k);
 }
 
+// --- Einbetten erlaubt (CSP frame-ancestors)
+pruefe('Einbetten: Pfad wird abgeschnitten, Host klein', einbetten_pruefen("https://Cloud.Example.de/apps/external/1\nhttps://cloud.example.de/"), [['https://cloud.example.de'], []]);
+pruefe('Einbetten: Port, Subdomain-Platzhalter, http', einbetten_pruefen('https://nc.example.de:8443, *.x https://*.example.org http://intern.example'),
+    [['https://nc.example.de:8443', 'https://*.example.org', 'http://intern.example'], ['*.x']]);
+pruefe('Einbetten: nichts Fremdes in den Header', einbetten_pruefen(["https://a.example;script-src *", "'unsafe-inline'", 'javascript:alert(1)', "https://a.example\r\nX-Kopf: 1"])[0], []);
+pruefe('Einbetten: leer bleibt leer', einbetten_pruefen(" \n ,"), [[], []]);
+
 // --- Migration v4: Anmeldename wird die E-Mail-Adresse (eigene Datenbank in einem Temp-Ordner)
 if (!extension_loaded('pdo_sqlite')) {
     echo "(Migrationstest übersprungen: pdo_sqlite fehlt in diesem PHP)\n";
