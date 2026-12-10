@@ -11,7 +11,11 @@ $env = static function (string $name, string $standard = ''): string {
 };
 $ja = static fn (string $wert): bool => !in_array(strtolower($wert), ['0', 'false', 'nein', 'no', 'off', ''], true);
 
+$trustedHosts = array_values(array_filter(preg_split('/[\s,]+/', $env('TB_TRUSTED_HOSTS')) ?: []));
+
 return [
+    // Ohne Angabe gilt die Vorgabe aus src/bootstrap.php
+    ...($trustedHosts ? ['trusted_hosts' => $trustedHosts] : []),
     'basis_url' => rtrim($env('TB_BASIS_URL'), '/'),
     'zeitzone' => $env('TB_ZEITZONE', 'Europe/Berlin'),
     'block_other_actions' => $ja($env('TB_BLOCK_OTHER_ACTIONS', 'true')),

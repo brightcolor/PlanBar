@@ -37,6 +37,8 @@ function config(): array
         'zeitzone' => 'Europe/Berlin',
         // Buchungen anderer Aktionen derselben Person sperren die Zeit
         'block_other_actions' => true,
+        // Ist basis_url leer, werden nur Anfragen an diese Hosts angenommen
+        'trusted_hosts' => ['localhost', '127.0.0.1', '[::1]'],
         'daten_dir' => TB_WURZEL . '/var',
         'admin' => ['benutzer' => 'admin', 'passwort_hash' => ''],
         'caldav' => ['benutzer' => '', 'passwort' => ''],
@@ -66,8 +68,23 @@ function config(): array
     if (isset($eigen['einbetten_erlaubt'])) {
         $config['einbetten_erlaubt'] = (array) $eigen['einbetten_erlaubt'];
     }
+    if (isset($eigen['trusted_hosts'])) {
+        $config['trusted_hosts'] = (array) $eigen['trusted_hosts'];
+    }
     return $config;
 }
 
 date_default_timezone_set(config()['zeitzone']);
+
+// Ohne feste Adresse stammen alle Links aus dem Host-Header. Den wählt der Absender frei, deshalb nur vertraute Hosts.
+if (PHP_SAPI !== 'cli' && (string) config()['basis_url'] === ''
+    && !is_trusted_host((string) ($_SERVER['HTTP_HOST'] ?? ''), config()['trusted_hosts'])) {
+    foreach (invalid_trusted_hosts(config()['trusted_hosts']) as $entry) {
+        protokoll("Einstellung trusted_hosts: „{$entry}“ ist kein Hostname. Bitte nur den Namen ohne http://, Port und Pfad eintragen, z. B. intern.example.de.");
+    }
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Die Terminbuchung ist noch nicht fertig eingerichtet. Bitte tragen Sie die öffentliche Adresse ein: '
+        . 'TB_BASIS_URL (Docker) bzw. basis_url in config.php.');
+}
 mb_internal_encoding('UTF-8');

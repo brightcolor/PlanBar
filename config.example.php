@@ -1,7 +1,9 @@
 <?php
 // Vorlage: als config.php neben src/ ablegen (nicht im Webroot, nicht ins Repo).
 return [
-    // Öffentliche Adresse des Webroots ohne „/“ am Ende. Leer = aus der Anfrage ermitteln.
+    // Öffentliche Adresse des Webroots ohne „/“ am Ende. Für jede Installation unter einem eigenen Namen Pflicht.
+    // Leer funktionieren nur Aufrufe an die Hosts aus „trusted_hosts“ (Vorgabe: localhost, 127.0.0.1, [::1]),
+    // z. B. 'trusted_hosts' => ['127.0.0.1', 'intern.example.de'] für einen Test im eigenen Netz.
     'basis_url' => 'https://termine.example.de',
 
     'zeitzone' => 'Europe/Berlin',

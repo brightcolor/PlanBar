@@ -51,7 +51,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Ausliefern (config.php und var/ auf Staging bleiben erhalten)
+        env:
+          CI_HOST: ${{ vars.CI_HOST }}
         run: |
+          [ -n "$CI_HOST" ] || { echo "::error::Forgejo-Variable CI_HOST fehlt (Adresse des CI-Servers, unter Einstellungen → Actions → Variablen)"; exit 1; }
           ZIEL="/srv/php/${GITHUB_REPOSITORY#*/}"
           mkdir -p "$ZIEL/html" "$ZIEL/var"
           rm -rf "$ZIEL/src" "$ZIEL/bin" && cp -a src bin "$ZIEL"/
@@ -72,6 +75,8 @@ jobs:
           ];
           PHP
           fi
+          # Feste Adresse eintragen, falls sie fehlt (ohne sie lehnt PlanBar Aufrufe über CI_HOST ab)
+          grep -q "'basis_url'" "$ZIEL/config.php" || sed -i "s|^return \[|return [\n    'basis_url' => 'http://$CI_HOST:8096',|" "$ZIEL/config.php"
           # Beispiel-Aktion „demo“ anlegen, falls noch nicht vorhanden
           php "$ZIEL/bin/demo.php" "http://staging-terminbuchung-caldav:5232/buchung/termine/"
           chown -R 33:33 "$ZIEL" # www-data

@@ -294,5 +294,19 @@ if (!extension_loaded('pdo_sqlite')) {
     pruefe('Doppelbuchung: Sperre lässt sich abschalten', $freeSlots(['block_other_actions' => false]), '36');
 }
 
+// --- Host-Header: ohne feste Adresse nur vertraute Hosts
+$defaults = config()['trusted_hosts'];
+pruefe('Host: localhost mit und ohne Port', [is_trusted_host('localhost', $defaults), is_trusted_host('LOCALHOST:8080', $defaults), is_trusted_host('127.0.0.1', $defaults), is_trusted_host('[::1]:8080', $defaults)], [true, true, true, true]);
+pruefe('Host: fremde und leere Werte', [is_trusted_host('boese.example', $defaults), is_trusted_host('localhost.boese.example', $defaults), is_trusted_host('localhost@boese.example', $defaults), is_trusted_host('', $defaults)], [false, false, false, false]);
+pruefe('Host: eigene Liste ersetzt die Vorgabe', [is_trusted_host('Intern.Example:8096', ['intern.example']), is_trusted_host('localhost', ['intern.example'])], [true, false]);
+pruefe('Host: ungültige Einträge werden erkannt', invalid_trusted_hosts(['intern.example', '[::1]', 'https://a.example', 'a.example/pfad', 'a b', 'a.example:80']), ['https://a.example', 'a.example/pfad', 'a b', 'a.example:80']);
+putenv('TB_TRUSTED_HOSTS=intern.example, 192.168.1.5');
+putenv('TB_BLOCK_OTHER_ACTIONS=false');
+$fromEnv = require __DIR__ . '/../deploy/config.env.php';
+putenv('TB_TRUSTED_HOSTS');
+putenv('TB_BLOCK_OTHER_ACTIONS');
+pruefe('Docker: Umgebungsvariablen kommen an', [$fromEnv['trusted_hosts'], $fromEnv['block_other_actions']], [['intern.example', '192.168.1.5'], false]);
+pruefe('Docker: ohne TB_TRUSTED_HOSTS gilt die Vorgabe', array_key_exists('trusted_hosts', require __DIR__ . '/../deploy/config.env.php'), false);
+
 echo ($fehler === 0 ? "✓ alle $anzahl Prüfungen bestanden\n" : "$fehler von $anzahl Prüfungen fehlgeschlagen\n");
 exit($fehler === 0 ? 0 : 1);

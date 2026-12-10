@@ -94,6 +94,22 @@ function ist_https(): bool
         || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 }
 
+/** Passt der Host-Header (mit oder ohne Port) zu einem vertrauten Host? */
+function is_trusted_host(string $host, array $trusted): bool
+{
+    $name = strtolower((string) preg_replace('~:\d{1,5}$~D', '', $host));
+    return $name !== '' && in_array($name, array_map(static fn ($t) => strtolower(trim((string) $t)), $trusted), true);
+}
+
+/** Einträge in trusted_hosts, die kein reiner Hostname bzw. keine IP sind und deshalb nie passen. */
+function invalid_trusted_hosts(array $trusted): array
+{
+    return array_values(array_filter(
+        array_map(static fn ($t) => trim((string) $t), $trusted),
+        static fn (string $t) => !preg_match('~^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)$~iD', $t)
+    ));
+}
+
 /** Absolute Adresse des Webroots ohne „/“ am Ende. */
 function basis_url(): string
 {

@@ -84,7 +84,8 @@ Die Umgebungsvariablen im Docker-Image:
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `TB_BASIS_URL` | aus der Anfrage | Öffentliche Adresse ohne `/` am Ende, z. B. `https://termine.example.de` |
+| `TB_BASIS_URL` | – | **Pflicht**, sobald die Anwendung unter einem eigenen Namen erreichbar ist. Öffentliche Adresse ohne `/` am Ende, z. B. `https://termine.example.de` |
+| `TB_TRUSTED_HOSTS` | `localhost, 127.0.0.1, [::1]` | Nur bei leerer `TB_BASIS_URL`: angenommene Hostnamen (`config.php`: `trusted_hosts`). Andere Aufrufe beantwortet PlanBar mit HTTP 503 |
 | `TB_ZEITZONE` | `Europe/Berlin` | Zeitzone für Termine und Container |
 | `TB_BLOCK_OTHER_ACTIONS` | `true` | Eine Buchung sperrt die Zeit auch in allen anderen Aktionen derselben Person. `false` = Aktionen laufen parallel, dann sperrt nur der Kalender (`config.php`: `block_other_actions`) |
 | `TB_ADMIN_BENUTZER` | `admin` | Anmeldename der Nutzerverwaltung |
@@ -113,6 +114,8 @@ docker compose up -d                                       # .env neu einlesen
 ```
 
 Danach `http://localhost:8080/admin/` öffnen, unter *Einstellungen* Firmenname usw. eintragen und unter *Mitarbeiter* die Konten anlegen. Für den echten Betrieb einen Reverse Proxy mit HTTPS davorsetzen, `TB_BASIS_URL` setzen und den Mailversand einrichten (`TB_SMTP_…`, `TB_MAIL_TESTMODUS=false`). Die Datenbank liegt im Volume `daten`.
+
+**Update einer bestehenden Installation:** Ist `TB_BASIS_URL` bzw. `basis_url` leer, vor dem Update eintragen. Sonst antwortet PlanBar unter dem eigenen Namen mit HTTP 503. Grund: Die Links in den Mails kamen sonst aus dem frei wählbaren `Host`-Header.
 
 ## Einrichtung
 
